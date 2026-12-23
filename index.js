@@ -91,6 +91,10 @@ const DEFAULTS = {
   // preset becomes active we set the session's reasoningEffort to this value
   // ('' = leave the user's model choice untouched).
   voiceReasoningEffort: 'low',
+  // Hold an obviously unfinished utterance (thinking pause) instead of
+  // letting the model answer the half-sentence. Tiny classifier call decides.
+  completenessCheck: true,
+  incompleteHoldMs: 20000,
   // Attach a fresh screenshot to the 【语音】 prompt. Measured 2026-12-23: the
   // image adds ~1.8-2 s of vision latency per turn (0.5-1.7 s → 2.5 s), so it
   // is OFF by default. The agent still screenshots on demand via its tools.
@@ -308,6 +312,113 @@ export function apply(ctx, rawConfig) {
     void seedDialog(sessionId)
   }
 
+  // ── incomplete-utterance gate ────────────────────────────────────────
+  // Voice ASR inserts punctuation at thinking pauses; a half sentence is not
+  // a prompt. A tiny LLM call asks "完整 / 未说完" before the real agent sees
+  // anything. Held text is merged with the next utterance and re-checked.
+  let pendingSpeech = null
+  let pendingHoldTimer = null
+
+  const COMPLETENESS_SYSTEM = [
+    '你是语音输入断句判断器：判断一段语音转写（SenseVoice，标点不可靠——标点可能只是说话人思考时停顿造成的）是否已经是一句「可以回答、可以执行」的完整发言。',
+    '如果句子语法/语义明显还没说完（例如停在「因为」「的」「就是」「一次」「打算」「然后」等，后面还需要接着说），判为：未说完',
+    '如果它是完整的问题、指令或陈述（可以有口头语/重复/语气词），判为：完整',
+    '如果只是「嗯」「那个」「我」「就是」之类不成句的碎片，判为：未说完',
+    '只输出一个词：完整 或 未说完。不要解释。',
+    '',
+    '示例：',
+    '输入：因为我要是。 → 未说完',
+    '输入：做口播稿的创作的话，我们可能会非常频繁的。 → 未说完',
+    '输入：另外还有一个就是以现在这种这个这个状态。 → 未说完',
+    '输入：等于就是我们完成一次任务，我们就。 → 未说完',
+    '输入：哦，明白了。也就是说比如说我写完一次。 → 未说完',
+    '输入：把这一句话先删掉。 → 完整',
+    '输入：那这个界面会一直保留在前端吗？ → 完整',
+    '输入：你先打开我的QQ音乐。 → 完整',
+  ].join('\n')
+
+  function clearPendingSpeech(reason) {
+    if (pendingHoldTimer) {
+      clearTimeout(pendingHoldTimer)
+      pendingHoldTimer = null
+    }
+    if (pendingSpeech) log(`pending utterance cleared (${reason || 'clear'}): ${pendingSpeech.text.slice(0, 80)}`)
+    pendingSpeech = null
+  }
+
+  function mergeSpeech(a, b) {
+    const x = String(a || '').trim()
+    const y = String(b || '').trim()
+    if (!x) return y
+    if (!y) return x
+    if (y.startsWith(x)) return y
+    if (x.endsWith(y)) return x
+    return x + y
+  }
+
+  /** 'complete' | 'incomplete' | 'unknown' (classifier unavailable/error) */
+  async function classifyUtterance(sessionId, text) {
+    if (!config.completenessCheck) return 'complete'
+    try {
+      const llm = (typeof ctx.get === 'function' && ctx.get('llm')) || ctx.llm
+      if (!llm || typeof llm.stream !== 'function') return 'unknown'
+      const agents = (typeof ctx.get === 'function' && ctx.get('agents')) || ctx.agents
+      const agent = agents && typeof agents.get === 'function' ? agents.get(sessionId) : null
+      const cur = agent && agent.model && typeof agent.model.current === 'function' ? agent.model.current() : null
+      if (!cur || !cur.provider || !cur.model) return 'unknown'
+      const ac = new AbortController()
+      const to = setTimeout(() => ac.abort(), 8000)
+      let out = ''
+      const types = new Set()
+      let fin = ''
+      try {
+        for await (const chunk of llm.stream({
+          provider: cur.provider,
+          model: cur.model,
+          reasoningEffort: 'off',
+          system: COMPLETENESS_SYSTEM,
+          messages: [{ role: 'user', content: [{ type: 'text', text: '判断这句话：\n' + text }] }],
+          temperature: 0,
+          maxTokens: 24,
+          signal: ac.signal,
+        })) {
+          if (chunk && chunk.type) types.add(chunk.type)
+          if (chunk && chunk.type === 'text-delta' && typeof chunk.text === 'string') out += chunk.text
+          if (chunk && chunk.type === 'finish') fin = JSON.stringify(chunk.reason || {}).slice(0, 120)
+        }
+      } finally {
+        clearTimeout(to)
+      }
+      const verdict = /未|不完整|not complete/i.test(out) ? 'incomplete' : /完整|complete/i.test(out) ? 'complete' : 'unknown'
+      log(`completeness: ${verdict} (${out.trim().slice(0, 30)}) types=${[...types].join(',')} finish=${fin}`)
+      return verdict
+    } catch (error) {
+      log('classifyUtterance failed:', String(error && error.message ? error.message : error))
+      return 'unknown'
+    }
+  }
+
+  function setPendingSpeech(sessionId, text) {
+    pendingSpeech = { sessionId, text, at: Date.now() }
+    if (pendingHoldTimer) clearTimeout(pendingHoldTimer)
+    pendingHoldTimer = setTimeout(() => {
+      pendingHoldTimer = null
+      void flushPendingSpeech('timeout')
+    }, Math.max(1000, Number(config.incompleteHoldMs) || 20000))
+  }
+
+  async function flushPendingSpeech(reason) {
+    if (!pendingSpeech) return
+    const { sessionId, text } = pendingSpeech
+    pendingSpeech = null
+    if (pendingHoldTimer) { clearTimeout(pendingHoldTimer); pendingHoldTimer = null }
+    log(`pending utterance delivered on ${reason}: ${text.slice(0, 120)}`)
+    const st = await sessionState(sessionId)
+    const mode = deliveryMode(st)
+    const body = `【语音】${text}\n（用户停在这里没有继续；请按已有内容回应。）`
+    await promptSession(sessionId, body, mode)
+  }
+
   const overlayState = {
     /** null = unknown, true/false = last probe answer */
     minimized: null,
@@ -336,6 +447,7 @@ export function apply(ctx, rawConfig) {
       log(next ? `收音已暂停 (${reason})` : `收音已恢复 (${reason})`)
       persistUiState()
     }
+    if (next && pendingSpeech) clearPendingSpeech('paused')
   }
 
   const extraPromptByAgent = new WeakMap()
@@ -417,6 +529,7 @@ export function apply(ctx, rawConfig) {
     maybeTuneVoiceEffort(targetSessionId)
     dialogSeedFor = null
     dialog.length = 0
+    clearPendingSpeech('target-changed')
     ensureDialogSeed(targetSessionId)
   }
 
@@ -622,7 +735,7 @@ export function apply(ctx, rawConfig) {
       const sessionId = entry?.sessionId || targetSessionId
       if (!sessionId) return { ok: true, ignored: 'no-target' }
       const finalText = String(ev.text || '').trim()
-      if (finalText.length < 2) return { ok: true, ignored: 'too-short' }
+      if (finalText.length < 2 && !pendingSpeech) return { ok: true, ignored: 'too-short' }
 
       if (entry && entry.earlyFired) {
         if (normalizeCommand(finalText) === entry.earlyText) {
@@ -639,15 +752,33 @@ export function apply(ctx, rawConfig) {
         return { ok: r.ok, mode, afterEarly: true }
       }
 
+      // Merge with a held incomplete fragment, then gate on completeness.
+      let text = finalText
+      if (pendingSpeech) {
+        if (pendingSpeech.sessionId === sessionId && Date.now() - pendingSpeech.at < 120000) {
+          text = mergeSpeech(pendingSpeech.text, finalText)
+        } else {
+          clearPendingSpeech('stale')
+        }
+      }
+
+      const verdict = await classifyUtterance(sessionId, text)
+      if (verdict === 'incomplete') {
+        setPendingSpeech(sessionId, text)
+        log(`speech_end held (incomplete): ${text.slice(0, 120)}`)
+        return { ok: true, held: true }
+      }
+      clearPendingSpeech('complete')
+
       const st = await sessionState(sessionId)
       const mode = deliveryMode(st)
       const body =
         entry && entry.cancelled
-          ? `【语音·打断】${finalText}\n（上一回合已被你的新语音打断；它可能停在工具调用中途，最后一步可能未完成。必要时先检查状态再继续。）`
-          : `【语音】${finalText}`
+          ? `【语音·打断】${text}\n（上一回合已被你的新语音打断；它可能停在工具调用中途，最后一步可能未完成。必要时先检查状态再继续。）`
+          : `【语音】${text}`
       const screen = config.promptScreenshot ? await captureScreenAttachment() : null
       const r = await promptSession(sessionId, body, mode, { screen })
-      return { ok: r.ok, mode }
+      return { ok: r.ok, mode, merged: text !== finalText }
     }
 
     if (type === 'heartbeat') {
@@ -914,6 +1045,7 @@ export function apply(ctx, rawConfig) {
       phase: computePhase(!!t.running),
       toolDepth: activity.toolDepth,
       dialog: dialog.slice(-30),
+      pendingText: pendingSpeech ? pendingSpeech.text : '',
       voiceSessions: [...voiceSessions.keys()],
       bargeIn,
       minimized: overlayState.minimized,
