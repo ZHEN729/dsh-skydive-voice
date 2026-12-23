@@ -1,0 +1,57 @@
+{
+  "name": "dsh-skydive-voice",
+  "version": "0.4.0",
+  "type": "module",
+  "description": "Skydive-style continuous voice input for DSH: Host voice hub + 「语音模式」 Agent preset. Default barge-in is steer (never cancels running tool calls), sticky pause with an in-page button, and an always-on-top desktop overlay while the DSH window is minimized.",
+  "license": "MIT",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./preset": "./preset.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "preset.js",
+    "client.js",
+    "cordis.patch.yml",
+    "python/voice_daemon.py",
+    "bin/skydive-voice-overlay",
+    "native/overlay.swift",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "VERIFICATION.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZHEN729/dsh-skydive-voice.git"
+  },
+  "homepage": "https://github.com/ZHEN729/dsh-skydive-voice#readme",
+  "bugs": {
+    "url": "https://github.com/ZHEN729/dsh-skydive-voice/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "voice",
+    "dictation",
+    "skydive",
+    "voice-mode"
+  ]
+}

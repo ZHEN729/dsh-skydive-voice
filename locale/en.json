@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skydive voice mode",
+    "description": "Continuous voice input: pick the Voice mode preset for a new conversation and just speak — no stop button, no send button. Speaking cancels a running turn so you can barge in; safe short commands such as pausing music or opening an app may run from a partial transcript. Only sessions using the Voice mode preset listen, and one active voice session owns the single microphone at a time. Screen capture stays on demand through cua_run_code. Uses the local MiniSkydive Silero VAD / SenseVoice models and Python."
+  }
+}
