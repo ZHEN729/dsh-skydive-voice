@@ -38,11 +38,11 @@ struct PhaseStyle {
 }
 
 let PHASES: [String: PhaseStyle] = [
-    "listening": PhaseStyle(title: "在听", symbol: "ear.fill", color: rgba(0x30D158), animation: "pulse"),
-    "thinking": PhaseStyle(title: "在想", symbol: "brain.head.profile", color: rgba(0xBF5AF2), animation: "breathe"),
-    "working": PhaseStyle(title: "在干", symbol: "wrench.and.screwdriver.fill", color: rgba(0xFF9F0A), animation: "spin"),
-    "paused": PhaseStyle(title: "已暂停", symbol: "mic.slash.fill", color: rgba(0xA3ADBD), animation: "none"),
-    "idle": PhaseStyle(title: "未收音", symbol: "mic", color: rgba(0xA3ADBD), animation: "none"),
+    "listening": PhaseStyle(title: "在听", symbol: "ear.fill", color: rgba(0x1E8E3E), animation: "pulse"),
+    "thinking": PhaseStyle(title: "在想", symbol: "brain.head.profile", color: rgba(0x7A3E9D), animation: "breathe"),
+    "working": PhaseStyle(title: "在干", symbol: "wrench.and.screwdriver.fill", color: rgba(0xC05A00), animation: "spin"),
+    "paused": PhaseStyle(title: "已暂停", symbol: "mic.slash.fill", color: rgba(0x5F6B7A), animation: "none"),
+    "idle": PhaseStyle(title: "未收音", symbol: "mic", color: rgba(0x5F6B7A), animation: "none"),
 ]
 
 final class FirstMouseButton: NSButton {
@@ -111,10 +111,10 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         panel.isReleasedWhenClosed = false
 
         root = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: W, height: H))
-        root.material = .hudWindow
+        root.material = .popover
         root.blendingMode = .behindWindow
         root.state = .active
-        root.appearance = NSAppearance(named: .darkAqua)
+        root.appearance = NSAppearance(named: .aqua)
         root.wantsLayer = true
         root.layer?.cornerRadius = 18
         root.layer?.masksToBounds = true
@@ -122,11 +122,12 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         root.layer?.borderColor = rgba(0x94A3B8, 0.85).cgColor
         panel.contentView = root
 
-        // dark, nearly-opaque veil: hudWindow's translucency was too light on a
-        // bright wallpaper and made every accent/text low-contrast.
+        // light veil matching macOS's light appearance: the translucent material
+        // alone picked up the colourful wallpaper (washed out); this keeps the
+        // panel light while giving text/accent a reliable background.
         veil = NSView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         veil.wantsLayer = true
-        veil.layer?.backgroundColor = NSColor(calibratedRed: 0.035, green: 0.045, blue: 0.060, alpha: 0.94).cgColor
+        veil.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.80).cgColor
         veil.autoresizingMask = [.width, .height]
         root.addSubview(veil, positioned: .below, relativeTo: nil)
 
@@ -136,9 +137,9 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         orb = NSView(frame: NSRect(x: 10, y: topY + (HEAD - 34) / 2, width: 34, height: 34))
         orb.wantsLayer = true
         orb.layer?.cornerRadius = 17
-        orb.layer?.backgroundColor = rgba(0x94A3B8, 0.28).cgColor
+        orb.layer?.backgroundColor = rgba(0x5F6B7A, 0.16).cgColor
         orb.layer?.borderWidth = 1.6
-        orb.layer?.borderColor = rgba(0x94A3B8, 0.95).cgColor
+        orb.layer?.borderColor = rgba(0x5F6B7A, 0.95).cgColor
         root.addSubview(orb)
 
         iconView = NSImageView(frame: NSRect(x: 7, y: 7, width: 20, height: 20))
@@ -149,13 +150,13 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         // ── Chinese phase title + tiny secondary caption ───────────────
         titleLabel = NSTextField(labelWithString: "在听")
         titleLabel.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
-        titleLabel.textColor = .white
+        titleLabel.textColor = NSColor(calibratedWhite: 0.06, alpha: 1.0)
         titleLabel.frame = NSRect(x: 53, y: topY + 25, width: 84, height: 19)
         root.addSubview(titleLabel)
 
         subLabel = NSTextField(labelWithString: "语音模式")
         subLabel.font = NSFont.systemFont(ofSize: 10, weight: .medium)
-        subLabel.textColor = NSColor.white.withAlphaComponent(0.78)
+        subLabel.textColor = NSColor(calibratedWhite: 0.10, alpha: 0.62)
         subLabel.frame = NSRect(x: 53, y: topY + 11, width: 84, height: 13)
         root.addSubview(subLabel)
 
@@ -195,7 +196,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         dialogText.isSelectable = true
         dialogText.drawsBackground = false
         dialogText.isRichText = true
-        dialogText.appearance = NSAppearance(named: .darkAqua)
+        dialogText.appearance = NSAppearance(named: .aqua)
         dialogText.textContainerInset = NSSize(width: 2, height: 4)
         dialogText.isVerticallyResizable = true
         dialogText.isHorizontallyResizable = false
@@ -257,11 +258,11 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         b.imageScaling = .scaleProportionallyDown
         let cfg = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
         b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?.withSymbolConfiguration(cfg)
-        b.contentTintColor = .white
+        b.contentTintColor = NSColor(calibratedWhite: 0.08, alpha: 1.0)
         b.wantsLayer = true
-        b.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.22).cgColor
+        b.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.07).cgColor
         b.layer?.borderWidth = 1
-        b.layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
+        b.layer?.borderColor = NSColor.black.withAlphaComponent(0.20).cgColor
         b.layer?.cornerRadius = 13
         b.frame = NSRect(x: x, y: y, width: 26, height: 26)
         b.target = self
@@ -326,7 +327,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         if dialog.isEmpty {
             let attr: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 12),
-                .foregroundColor: NSColor.white.withAlphaComponent(0.60),
+                .foregroundColor: NSColor(calibratedWhite: 0.0, alpha: 0.45),
                 .paragraphStyle: para,
             ]
             body.append(NSAttributedString(string: "还没有对话。说话后，回答会显示在这里。", attributes: attr))
@@ -337,10 +338,10 @@ final class OverlayController: NSObject, NSApplicationDelegate {
                 if text.isEmpty { continue }
                 if text.count > 500 { text = String(text.prefix(500)) + "…" }
                 let isUser = ((item["role"] as? String) ?? "assistant") == "user"
-                let color: NSColor = isUser ? NSColor.white.withAlphaComponent(0.82) : NSColor.white
+                let color: NSColor = isUser ? NSColor(calibratedWhite: 0.10, alpha: 0.92) : NSColor(calibratedWhite: 0.04, alpha: 1.0)
                 body.append(NSAttributedString(string: isUser ? "你　" : "助手　", attributes: [
                     .font: smallFont,
-                    .foregroundColor: isUser ? NSColor.white.withAlphaComponent(0.68) : rgba(0x67E8F9),
+                    .foregroundColor: isUser ? NSColor(calibratedWhite: 0.10, alpha: 0.55) : rgba(0x0E7490),
                     .paragraphStyle: para,
                 ]))
                 body.append(NSAttributedString(string: text + "\n", attributes: [
@@ -364,8 +365,8 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         hasState = true
 
         titleLabel.stringValue = st.title
-        root.layer?.borderColor = st.color.withAlphaComponent(0.95).cgColor
-        orb.layer?.backgroundColor = st.color.withAlphaComponent(0.30).cgColor
+        root.layer?.borderColor = st.color.withAlphaComponent(0.90).cgColor
+        orb.layer?.backgroundColor = st.color.withAlphaComponent(0.16).cgColor
         orb.layer?.borderColor = st.color.withAlphaComponent(1.0).cgColor
         iconView.contentTintColor = st.color
 
