@@ -148,3 +148,9 @@ config:
 - 状态色改浅底上也够对比的：在听 `#1E8E3E`、在想 `#7A3E9D`、在干 `#C05A00`、暂停 `#5F6B7A`；orb 浅底 α.16 + 1.6px 描边。
 - 按钮 glyph 深色（黑 α.07 底 + 黑 α.20 描边）。
 - 收起后的小圆同样是浅色底。
+
+## v0.6.3 — 悬浮窗可拖动（10:44）
+
+- 恢复 `isMovableByWindowBackground = true`，并让根视图 + 白色 veil 都覆写 `mouseDownCanMoveWindow = true`（v6.1 加的全屏 veil 挡住了原来的拖动）。
+- 启动定位用 `NSScreen.main ?? NSScreen.screens.first`（accessory 进程没有 key window 时 NSScreen.main 会是 nil，悬浮窗会跑到屏幕中间）。
+- 拖动标题/空白区域可以移动整个框；拖文字区是选文字（不移动）。

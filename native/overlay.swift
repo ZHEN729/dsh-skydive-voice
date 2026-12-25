@@ -45,6 +45,14 @@ let PHASES: [String: PhaseStyle] = [
     "idle": PhaseStyle(title: "未收音", symbol: "mic", color: rgba(0x5F6B7A), animation: "none"),
 ]
 
+final class DraggableEffectView: NSVisualEffectView {
+    override var mouseDownCanMoveWindow: Bool { true }
+}
+
+final class DraggableVeilView: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+}
+
 final class FirstMouseButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { return true }
 }
@@ -110,7 +118,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         panel.becomesKeyOnlyIfNeeded = true
         panel.isReleasedWhenClosed = false
 
-        root = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        root = DraggableEffectView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         root.material = .popover
         root.blendingMode = .behindWindow
         root.state = .active
@@ -125,7 +133,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         // light veil matching macOS's light appearance: the translucent material
         // alone picked up the colourful wallpaper (washed out); this keeps the
         // panel light while giving text/accent a reliable background.
-        veil = NSView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        veil = DraggableVeilView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         veil.wantsLayer = true
         veil.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.80).cgColor
         veil.autoresizingMask = [.width, .height]
@@ -209,7 +217,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
 
         renderDialog([])
 
-        if let f = NSScreen.main?.visibleFrame {
+        if let f = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame {
             panel.setFrameOrigin(NSPoint(x: f.maxX - W - 16, y: f.maxY - H - 16))
         }
         if UserDefaults.standard.bool(forKey: "skydiveVoiceCollapsed") { setCollapsed(true) }
