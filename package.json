@@ -1,6 +1,6 @@
 {
   "name": "dsh-skydive-voice",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "description": "Skydive-style continuous voice input for DSH: Host voice hub + 「语音模式」 Agent preset. Default barge-in is steer (never cancels running tool calls), sticky pause with an in-page button, and an always-on-top desktop overlay while the DSH window is minimized.",
   "license": "MIT",
@@ -41,17 +41,5 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/ZHEN729/dsh-skydive-voice.git"
-  },
-  "homepage": "https://github.com/ZHEN729/dsh-skydive-voice#readme",
-  "bugs": {
-    "url": "https://github.com/ZHEN729/dsh-skydive-voice/issues"
-  },
-  "keywords": [
-    "dsh-plugin",
-    "dsh",
-    "voice",
-    "dictation",
-    "skydive",
-    "voice-mode"
-  ]
+  }
 }
