@@ -45,6 +45,36 @@ let PHASES: [String: PhaseStyle] = [
     "idle": PhaseStyle(title: "未收音", symbol: "mic", color: rgba(0x5F6B7A), animation: "none"),
 ]
 
+final class OrbView: NSView {
+    var onClick: (() -> Void)?
+    private var startMouse: NSPoint?
+    private var startOrigin: NSPoint?
+    private var moved = false
+
+    override func mouseDown(with event: NSEvent) {
+        startMouse = NSEvent.mouseLocation
+        startOrigin = window?.frame.origin
+        moved = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let s = startMouse, let o = startOrigin, let w = window else { return }
+        let m = NSEvent.mouseLocation
+        let dx = m.x - s.x, dy = m.y - s.y
+        if !moved && abs(dx) + abs(dy) < 3 { return }
+        moved = true
+        w.setFrameOrigin(NSPoint(x: o.x + dx, y: o.y + dy))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let wasClick = !moved
+        startMouse = nil
+        startOrigin = nil
+        moved = false
+        if wasClick { onClick?() }
+    }
+}
+
 final class DraggableEffectView: NSVisualEffectView {
     override var mouseDownCanMoveWindow: Bool { true }
 }
@@ -60,7 +90,7 @@ final class FirstMouseButton: NSButton {
 final class OverlayController: NSObject, NSApplicationDelegate {
     var panel: NSPanel!
     var root: NSVisualEffectView!
-    var orb: NSView!
+    var orb: OrbView!
     var iconView: NSImageView!
     var titleLabel: NSTextField!
     var subLabel: NSTextField!
@@ -142,7 +172,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         let topY = H - HEAD
 
         // ── state orb (coloured circle + animated symbol) ───────────────
-        orb = NSView(frame: NSRect(x: 10, y: topY + (HEAD - 34) / 2, width: 34, height: 34))
+        orb = OrbView(frame: NSRect(x: 10, y: topY + (HEAD - 34) / 2, width: 34, height: 34))
         orb.wantsLayer = true
         orb.layer?.cornerRadius = 17
         orb.layer?.backgroundColor = rgba(0x5F6B7A, 0.16).cgColor
@@ -180,9 +210,11 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         root.addSubview(pauseButton)
         root.addSubview(restoreButton)
 
-        // clicking the orb (in status) or the whole circle (when collapsed) expands the box
-        let orbClick = NSClickGestureRecognizer(target: self, action: #selector(orbClicked))
-        orb.addGestureRecognizer(orbClick)
+        // collapsed circle: click to expand, drag to move (handled in OrbView)
+        orb.onClick = { [weak self] in
+            guard let self = self else { return }
+            if self.collapsed { self.setCollapsed(false) }
+        }
 
         // ── separator between status and the conversation text box ──────
         sep = NSBox(frame: NSRect(x: 12, y: topY - 1, width: W - 24, height: 1))
@@ -257,7 +289,6 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     }
 
     @objc func toggleCollapse() { setCollapsed(!collapsed) }
-    @objc func orbClicked() { if collapsed { setCollapsed(false) } }
 
     func roundButton(symbol: String, x: CGFloat, action: Selector, tip: String, y: CGFloat) -> FirstMouseButton {
         let b = FirstMouseButton()

@@ -154,3 +154,9 @@ config:
 - 恢复 `isMovableByWindowBackground = true`，并让根视图 + 白色 veil 都覆写 `mouseDownCanMoveWindow = true`（v6.1 加的全屏 veil 挡住了原来的拖动）。
 - 启动定位用 `NSScreen.main ?? NSScreen.screens.first`（accessory 进程没有 key window 时 NSScreen.main 会是 nil，悬浮窗会跑到屏幕中间）。
 - 拖动标题/空白区域可以移动整个框；拖文字区是选文字（不移动）。
+
+## v0.6.4 — 收起后的小圆也能拖（10:50）
+
+- 收起态的小圆改用 `OrbView`：按下后移动 → 拖窗口（手写 mouseDragged，按屏幕点算位移）；没移动就松手 → 点按展开。
+- 之前小圆的点击手势在手，但它 `mouseDownCanMoveWindow` 是 false，所以拖不动。
+- 实测：把小圆从 1432,70 拖到 1332,170 → 小圆跟着走、保持收起；点它就地在 1343,162 展开。再拖到 1045,300 → 展开在 1048,292。
