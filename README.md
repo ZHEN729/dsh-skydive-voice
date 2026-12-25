@@ -1,4 +1,4 @@
-# dsh-skydive-voice · 「语音模式」 v0.5.0
+# dsh-skydive-voice · 「语音模式」 v0.6.0
 
 Skydive 式连续语音输入，作为 DSH 的一个 bundle + 一个 Agent 预设：
 
@@ -127,3 +127,9 @@ config:
 - 20 秒没人接（`incompleteHoldMs`）→ 按已有内容发，并注明「用户停在这里没有继续」。
 - 配置：`completenessCheck: true`，`incompleteHoldMs: 20000`。`overlay-state` 多一个 `pendingText`。
 - 解决了「思考时 5–8 秒停顿 → 转写里被插了个句号/逗号 → 模型抢答『怎么了？』」的问题。
+
+## v0.6.0 — 悬浮窗可以收起成一个小圆（10:30）
+
+- 展开对话框右上角多了一个「收起」按钮（chevron.up）：点一下 → 窗口缩成 **44×44 的状态小圆**（只留状态 orb：在听/在想/在干/已暂停 的颜色+图标+动效），保持原窗口的右上角位置。
+- 点击这个小圆 → 回到完整的对话框。收起状态记在 UserDefaults（`skydiveVoiceCollapsed`），重开也记得。
+- 展开时右上角三个按钮：打开 DSH（↗）· 暂停/恢复收音（麦）· 收起（⌃）。

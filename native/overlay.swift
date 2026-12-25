@@ -58,6 +58,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     var subLabel: NSTextField!
     var pauseButton: FirstMouseButton!
     var restoreButton: FirstMouseButton!
+    var collapseButton: FirstMouseButton!
     var dialogScroll: NSScrollView!
     var dialogText: NSTextView!
     var sep: NSBox!
@@ -69,6 +70,9 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     var failCount = 0
     var busy = false
     var lastDialogSig = ""
+    var collapsed = false
+
+    let CW: CGFloat = 44
 
     let W: CGFloat = 380
     let HEAD: CGFloat = 56
@@ -147,12 +151,20 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         root.addSubview(subLabel)
 
         // ── two translucent round buttons ──────────────────────────────
-        pauseButton = roundButton(symbol: "mic.slash.fill", x: W - 12 - 26,
-                                  action: #selector(togglePause), tip: "暂停收音", y: topY + (HEAD - 26) / 2)
-        restoreButton = roundButton(symbol: "arrow.up.right.square", x: W - 12 - 26 - 26 - 6,
-                                    action: #selector(openDSH), tip: "打开 DSH", y: topY + (HEAD - 26) / 2)
+        let btnY = topY + (HEAD - 26) / 2
+        collapseButton = roundButton(symbol: "chevron.up", x: W - 12 - 26,
+                                     action: #selector(toggleCollapse), tip: "收起对话框", y: btnY)
+        pauseButton = roundButton(symbol: "mic.slash.fill", x: W - 12 - 26 - 32,
+                                  action: #selector(togglePause), tip: "暂停收音", y: btnY)
+        restoreButton = roundButton(symbol: "arrow.up.right.square", x: W - 12 - 26 - 64,
+                                    action: #selector(openDSH), tip: "打开 DSH", y: btnY)
+        root.addSubview(collapseButton)
         root.addSubview(pauseButton)
         root.addSubview(restoreButton)
+
+        // clicking the orb (in status) or the whole circle (when collapsed) expands the box
+        let orbClick = NSClickGestureRecognizer(target: self, action: #selector(orbClicked))
+        orb.addGestureRecognizer(orbClick)
 
         // ── separator between status and the conversation text box ──────
         sep = NSBox(frame: NSRect(x: 12, y: topY - 1, width: W - 24, height: 1))
@@ -190,7 +202,43 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         if let f = NSScreen.main?.visibleFrame {
             panel.setFrameOrigin(NSPoint(x: f.maxX - W - 16, y: f.maxY - H - 16))
         }
+        if UserDefaults.standard.bool(forKey: "skydiveVoiceCollapsed") { setCollapsed(true) }
     }
+
+    /** Switch between the big dialog box and the tiny 44×44 status orb. */
+    func setCollapsed(_ value: Bool) {
+        guard collapsed != value else { return }
+        collapsed = value
+        UserDefaults.standard.set(value, forKey: "skydiveVoiceCollapsed")
+        let f = panel.frame
+        let size = value ? NSSize(width: CW, height: CW) : NSSize(width: W, height: H)
+        panel.setFrame(NSRect(x: f.maxX - size.width, y: f.maxY - size.height,
+                              width: size.width, height: size.height), display: true)
+        root.frame = NSRect(x: 0, y: 0, width: size.width, height: size.height)
+        root.layer?.cornerRadius = value ? CW / 2 : 18
+        if value {
+            orb.frame = NSRect(x: (CW - 34) / 2, y: (CW - 34) / 2, width: 34, height: 34)
+        } else {
+            let topY = H - HEAD
+            orb.frame = NSRect(x: 10, y: topY + (HEAD - 34) / 2, width: 34, height: 34)
+            titleLabel.frame = NSRect(x: 53, y: topY + 25, width: 84, height: 19)
+            subLabel.frame = NSRect(x: 53, y: topY + 11, width: 84, height: 13)
+            sep.frame = NSRect(x: 12, y: topY - 1, width: W - 24, height: 1)
+            dialogScroll.frame = NSRect(x: 12, y: 8, width: W - 24, height: topY - 16)
+            dialogText.frame = NSRect(x: 0, y: 0, width: dialogScroll.frame.width,
+                                      height: dialogScroll.frame.height)
+            let btnY = topY + (HEAD - 26) / 2
+            collapseButton.frame = NSRect(x: W - 12 - 26, y: btnY, width: 26, height: 26)
+            pauseButton.frame = NSRect(x: W - 12 - 26 - 32, y: btnY, width: 26, height: 26)
+            restoreButton.frame = NSRect(x: W - 12 - 26 - 64, y: btnY, width: 26, height: 26)
+        }
+        for v in [titleLabel, subLabel, sep, dialogScroll, pauseButton, restoreButton, collapseButton] as [NSView?] {
+            v?.isHidden = value
+        }
+    }
+
+    @objc func toggleCollapse() { setCollapsed(!collapsed) }
+    @objc func orbClicked() { if collapsed { setCollapsed(false) } }
 
     func roundButton(symbol: String, x: CGFloat, action: Selector, tip: String, y: CGFloat) -> FirstMouseButton {
         let b = FirstMouseButton()
