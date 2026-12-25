@@ -262,8 +262,18 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(value, forKey: "skydiveVoiceCollapsed")
         let f = panel.frame
         let size = value ? NSSize(width: CW, height: CW) : NSSize(width: W, height: H)
-        panel.setFrame(NSRect(x: f.maxX - size.width, y: f.maxY - size.height,
-                              width: size.width, height: size.height), display: true)
+        // Anchor towards the nearer horizontal edge: a circle on the left half
+        // expands to the right (left edges line up), on the right half expands
+        // to the left (right edges line up). Then clamp the whole window into
+        // the screen so it can never hang off an edge.
+        let screenF = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1470, height: 956)
+        let onRightHalf = f.midX >= screenF.midX
+        let rawX = onRightHalf ? f.maxX - size.width : f.minX
+        let rawY = f.maxY - size.height
+        let x = min(max(rawX, screenF.minX), screenF.maxX - size.width)
+        let y = min(max(rawY, screenF.minY), screenF.maxY - size.height)
+        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         root.frame = NSRect(x: 0, y: 0, width: size.width, height: size.height)
         veil.frame = NSRect(x: 0, y: 0, width: size.width, height: size.height)
         root.layer?.cornerRadius = value ? CW / 2 : 18
